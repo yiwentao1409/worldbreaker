@@ -1,9 +1,11 @@
 package com.worldbreaker;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -17,8 +19,7 @@ public final class Annihilator {
     }
 
     public static void annihilateWithRetry(LivingEntity target) {
-        annihilate(target);
-        if (!target.isRemoved()) {
+        if (!annihilate(target)) {
             PENDING.put(target.getUUID(), 200);
         }
     }
@@ -31,13 +32,13 @@ public final class Annihilator {
         while (iterator.hasNext()) {
             var entry = iterator.next();
             Entity target = level.getEntity(entry.getKey());
-            if (!(target instanceof LivingEntity living) || living.isRemoved()) {
+            if (!(target instanceof LivingEntity living)) {
                 iterator.remove();
                 continue;
             }
-            annihilate(living);
+            boolean done = annihilate(living);
             int left = entry.getValue() - 1;
-            if (left <= 0 || living.isRemoved()) {
+            if (done || left <= 0) {
                 iterator.remove();
             } else {
                 entry.setValue(left);
@@ -86,7 +87,10 @@ public final class Annihilator {
         if (!target.isRemoved()) {
             forceSetRemoved(target);
         }
-        return target.isRemoved();
+        if (target.isRemoved()) {
+            return true;
+        }
+        return hardRemove(target);
     }
 
     private static void tryNativeKill(LivingEntity target) {
@@ -119,6 +123,54 @@ public final class Annihilator {
             method.invoke(target, Entity.RemovalReason.KILLED);
         } catch (Throwable ignored) {
         }
+    }
+
+    private static boolean hardRemove(LivingEntity target) {
+        boolean detached = false;
+        try {
+            Field removalField = findField(Entity.class, f -> f.getType() == Entity.RemovalReason.class);
+            if (removalField != null) {
+                removalField.setAccessible(true);
+                removalField.set(target, Entity.RemovalReason.KILLED);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Field callbackField = findField(Entity.class,
+                    f -> f.getType().getName().endsWith("EntityInLevelCallback"));
+            if (callbackField != null) {
+                callbackField.setAccessible(true);
+                Object callback = callbackField.get(target);
+                if (callback != null) {
+                    for (Class<?> iface : callback.getClass().getInterfaces()) {
+                        for (Method method : iface.getMethods()) {
+                            if (method.getName().equals("onRemove") && method.getParameterCount() == 1) {
+                                method.setAccessible(true);
+                                method.invoke(callback, Entity.RemovalReason.KILLED);
+                                detached = true;
+                                break;
+                            }
+                        }
+                        if (detached) {
+                            break;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return detached;
+    }
+
+    private static Field findField(Class<?> start, Predicate<Field> test) {
+        for (Class<?> current = start; current != null && current != Object.class; current = current.getSuperclass()) {
+            for (Field field : current.getDeclaredFields()) {
+                if (test.test(field)) {
+                    return field;
+                }
+            }
+        }
+        return null;
     }
 
     public static boolean isArchNemesis(Entity entity) {
