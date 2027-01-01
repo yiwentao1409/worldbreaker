@@ -24,9 +24,10 @@ public final class ArtifactEvents {
         }
         if (event.getTarget() instanceof LivingEntity target) {
             event.setCanceled(true);
-            Annihilator.annihilateWithRetry(target);
-            if (!target.isRemoved()) {
+            boolean done = Annihilator.annihilateWithRetry(target);
+            if (!done) {
                 player.displayClientMessage(Component.literal("未能抹除: " + target.getName().getString()), false);
+                Probe.describe(player, target);
             }
         }
     }
