@@ -1,8 +1,10 @@
 package com.worldbreaker;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -21,7 +23,7 @@ public final class ArtifactEvents {
         }
         if (event.getTarget() instanceof LivingEntity target) {
             event.setCanceled(true);
-            Annihilator.annihilate(target);
+            Annihilator.annihilateWithRetry(target);
         }
     }
 
@@ -29,6 +31,13 @@ public final class ArtifactEvents {
     public static void onLivingAttack(LivingAttackEvent event) {
         if (event.getEntity() instanceof Player player && !player.level().isClientSide() && carriesFinalEdge(player)) {
             event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel serverLevel) {
+            Annihilator.tick(serverLevel);
         }
     }
 
