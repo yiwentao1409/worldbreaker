@@ -1,5 +1,6 @@
 package com.worldbreaker;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -27,7 +28,10 @@ public class FinalEdgeItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide()) {
-            annihilateAround(player, INTERACT_RADIUS, false);
+            List<String> failed = annihilateAround(player, INTERACT_RADIUS, false);
+            if (!failed.isEmpty()) {
+                player.displayClientMessage(Component.literal("未能抹除: " + String.join(", ", failed)), false);
+            }
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
@@ -35,6 +39,9 @@ public class FinalEdgeItem extends Item {
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         Annihilator.annihilateWithRetry(target);
+        if (!target.isRemoved() && attacker instanceof Player player) {
+            player.displayClientMessage(Component.literal("未能抹除: " + target.getName().getString()), false);
+        }
         return true;
     }
 
@@ -49,7 +56,8 @@ public class FinalEdgeItem extends Item {
         annihilateAround(player, AURA_RADIUS, true);
     }
 
-    private static void annihilateAround(Player player, double radius, boolean bossesOnly) {
+    private static List<String> annihilateAround(Player player, double radius, boolean bossesOnly) {
+        List<String> failed = new ArrayList<>();
         AABB box = player.getBoundingBox().inflate(radius);
         for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (target == player || target instanceof Player) {
@@ -59,7 +67,11 @@ public class FinalEdgeItem extends Item {
                 continue;
             }
             Annihilator.annihilateWithRetry(target);
+            if (!target.isRemoved()) {
+                failed.add(target.getName().getString());
+            }
         }
+        return failed;
     }
 
     @Override
