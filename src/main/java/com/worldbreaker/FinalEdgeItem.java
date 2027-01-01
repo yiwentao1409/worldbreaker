@@ -28,9 +28,14 @@ public class FinalEdgeItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide()) {
-            List<String> failed = annihilateAround(player, INTERACT_RADIUS, false);
+            List<LivingEntity> failed = annihilateAround(player, INTERACT_RADIUS, false);
             if (!failed.isEmpty()) {
-                player.displayClientMessage(Component.literal("未能抹除: " + String.join(", ", failed)), false);
+                List<String> names = new ArrayList<>();
+                for (LivingEntity target : failed) {
+                    names.add(target.getName().getString());
+                }
+                player.displayClientMessage(Component.literal("未能抹除: " + String.join(", ", names)), false);
+                Probe.describe(player, failed.get(0));
             }
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
@@ -38,9 +43,10 @@ public class FinalEdgeItem extends Item {
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        Annihilator.annihilateWithRetry(target);
-        if (!target.isRemoved() && attacker instanceof Player player) {
+        boolean done = Annihilator.annihilateWithRetry(target);
+        if (!done && attacker instanceof Player player) {
             player.displayClientMessage(Component.literal("未能抹除: " + target.getName().getString()), false);
+            Probe.describe(player, target);
         }
         return true;
     }
@@ -56,8 +62,8 @@ public class FinalEdgeItem extends Item {
         annihilateAround(player, AURA_RADIUS, true);
     }
 
-    private static List<String> annihilateAround(Player player, double radius, boolean bossesOnly) {
-        List<String> failed = new ArrayList<>();
+    private static List<LivingEntity> annihilateAround(Player player, double radius, boolean bossesOnly) {
+        List<LivingEntity> failed = new ArrayList<>();
         AABB box = player.getBoundingBox().inflate(radius);
         for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (target == player || target instanceof Player) {
@@ -66,9 +72,8 @@ public class FinalEdgeItem extends Item {
             if (bossesOnly && !Annihilator.isArchNemesis(target)) {
                 continue;
             }
-            Annihilator.annihilateWithRetry(target);
-            if (!target.isRemoved()) {
-                failed.add(target.getName().getString());
+            if (!Annihilator.annihilateWithRetry(target)) {
+                failed.add(target);
             }
         }
         return failed;
