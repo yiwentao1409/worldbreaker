@@ -60,12 +60,6 @@ public final class Annihilator {
         }
         if (!target.isRemoved() && target.isAlive()) {
             try {
-                target.hurt(target.damageSources().outOfWorld(), Float.MAX_VALUE);
-            } catch (Throwable ignored) {
-            }
-        }
-        if (!target.isRemoved() && target.isAlive()) {
-            try {
                 target.setHealth(0.0F);
             } catch (Throwable ignored) {
             }
