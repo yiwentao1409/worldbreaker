@@ -27,7 +27,6 @@ public final class ArtifactEvents {
             boolean done = Annihilator.annihilateWithRetry(target);
             if (!done) {
                 player.displayClientMessage(Component.literal("未能抹除: " + target.getName().getString()), false);
-                Probe.describe(player, target);
             }
         }
     }
