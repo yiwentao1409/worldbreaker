@@ -19,7 +19,7 @@ public final class Annihilator {
     public static void annihilateWithRetry(LivingEntity target) {
         annihilate(target);
         if (!target.isRemoved()) {
-            PENDING.put(target.getUUID(), 100);
+            PENDING.put(target.getUUID(), 200);
         }
     }
 
@@ -45,12 +45,15 @@ public final class Annihilator {
         }
     }
 
-    public static void annihilate(LivingEntity target) {
+    public static boolean annihilate(LivingEntity target) {
         if (target.level().isClientSide() || target.isRemoved()) {
-            return;
+            return true;
         }
-        target.setInvulnerable(false);
-        target.invulnerableTime = 0;
+        try {
+            target.setInvulnerable(false);
+            target.invulnerableTime = 0;
+        } catch (Throwable ignored) {
+        }
         tryNativeKill(target);
         if (!target.isRemoved()) {
             try {
@@ -75,8 +78,15 @@ public final class Annihilator {
             }
         }
         if (!target.isRemoved()) {
+            try {
+                target.discard();
+            } catch (Throwable ignored) {
+            }
+        }
+        if (!target.isRemoved()) {
             forceSetRemoved(target);
         }
+        return target.isRemoved();
     }
 
     private static void tryNativeKill(LivingEntity target) {
