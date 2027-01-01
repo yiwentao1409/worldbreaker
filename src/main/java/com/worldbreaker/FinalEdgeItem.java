@@ -34,7 +34,7 @@ public class FinalEdgeItem extends Item {
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        Annihilator.annihilate(target);
+        Annihilator.annihilateWithRetry(target);
         return true;
     }
 
@@ -58,7 +58,7 @@ public class FinalEdgeItem extends Item {
             if (bossesOnly && !Annihilator.isArchNemesis(target)) {
                 continue;
             }
-            Annihilator.annihilate(target);
+            Annihilator.annihilateWithRetry(target);
         }
     }
 
