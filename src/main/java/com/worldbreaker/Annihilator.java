@@ -7,8 +7,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -18,10 +20,12 @@ public final class Annihilator {
     private Annihilator() {
     }
 
-    public static void annihilateWithRetry(LivingEntity target) {
-        if (!annihilate(target)) {
+    public static boolean annihilateWithRetry(LivingEntity target) {
+        boolean done = annihilate(target);
+        if (!done) {
             PENDING.put(target.getUUID(), 200);
         }
+        return done;
     }
 
     public static void tick(ServerLevel level) {
@@ -90,7 +94,11 @@ public final class Annihilator {
         if (target.isRemoved()) {
             return true;
         }
-        return hardRemove(target);
+        boolean detached = hardRemove(target);
+        if (target.level() instanceof ServerLevel serverLevel) {
+            detachFromLevel(serverLevel, target);
+        }
+        return detached || target.isRemoved();
     }
 
     private static void tryNativeKill(LivingEntity target) {
@@ -160,6 +168,38 @@ public final class Annihilator {
         } catch (Throwable ignored) {
         }
         return detached;
+    }
+
+    private static void detachFromLevel(ServerLevel level, LivingEntity target) {
+        invokeEntityManager(level, target, "stopTicking");
+        invokeEntityManager(level, target, "stopTracking");
+        try {
+            ClientboundRemoveEntitiesPacket packet = new ClientboundRemoveEntitiesPacket(target.getId());
+            for (ServerPlayer player : level.players()) {
+                player.connection.send(packet);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void invokeEntityManager(ServerLevel level, Entity target, String methodName) {
+        try {
+            Field field = ServerLevel.class.getDeclaredField("entityManager");
+            field.setAccessible(true);
+            Object manager = field.get(level);
+            if (manager == null) {
+                return;
+            }
+            for (Method method : manager.getClass().getMethods()) {
+                if (method.getName().equals(methodName) && method.getParameterCount() == 1
+                        && method.getParameterTypes()[0].isInstance(target)) {
+                    method.setAccessible(true);
+                    method.invoke(manager, target);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private static Field findField(Class<?> start, Predicate<Field> test) {
