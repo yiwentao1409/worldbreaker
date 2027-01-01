@@ -1,5 +1,6 @@
 package com.worldbreaker;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -24,6 +25,9 @@ public final class ArtifactEvents {
         if (event.getTarget() instanceof LivingEntity target) {
             event.setCanceled(true);
             Annihilator.annihilateWithRetry(target);
+            if (!target.isRemoved()) {
+                player.displayClientMessage(Component.literal("未能抹除: " + target.getName().getString()), false);
+            }
         }
     }
 
