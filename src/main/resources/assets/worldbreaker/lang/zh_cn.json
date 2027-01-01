@@ -1,0 +1,7 @@
+{
+  "item.worldbreaker.final_edge": "终焉裁决",
+  "tooltip.worldbreaker.final_edge.desc": "终结一切终焉之刃",
+  "tooltip.worldbreaker.final_edge.ability1": "左键攻击：瞬间抹除命中的目标",
+  "tooltip.worldbreaker.final_edge.ability2": "右键：抹除 32 格内所有非玩家生物",
+  "tooltip.worldbreaker.final_edge.ability3": "携带时：64 格内的超级史蒂夫与 Pig2 会被抹除，且你不会受到伤害"
+}

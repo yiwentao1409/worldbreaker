@@ -1,0 +1,7 @@
+{
+  "item.worldbreaker.final_edge": "Final Edge",
+  "tooltip.worldbreaker.final_edge.desc": "The blade that ends all endings",
+  "tooltip.worldbreaker.final_edge.ability1": "Left click: instantly annihilates the struck target",
+  "tooltip.worldbreaker.final_edge.ability2": "Right click: annihilates every non-player creature within 32 blocks",
+  "tooltip.worldbreaker.final_edge.ability3": "Passive: while carried, Super Steve and Pig2 within 64 blocks are erased, and you cannot be harmed"
+}
