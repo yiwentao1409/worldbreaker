@@ -35,7 +35,6 @@ public class FinalEdgeItem extends Item {
                     names.add(target.getName().getString());
                 }
                 player.displayClientMessage(Component.literal("未能抹除: " + String.join(", ", names)), false);
-                Probe.describe(player, failed.get(0));
             }
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
@@ -46,7 +45,6 @@ public class FinalEdgeItem extends Item {
         boolean done = Annihilator.annihilateWithRetry(target);
         if (!done && attacker instanceof Player player) {
             player.displayClientMessage(Component.literal("未能抹除: " + target.getName().getString()), false);
-            Probe.describe(player, target);
         }
         return true;
     }
