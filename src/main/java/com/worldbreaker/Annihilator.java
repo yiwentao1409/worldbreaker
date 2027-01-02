@@ -2,11 +2,16 @@ package com.worldbreaker;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -16,6 +21,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 public final class Annihilator {
     private static final Map<UUID, Integer> PENDING = new ConcurrentHashMap<>();
+    private static final Set<UUID> REPORTED = ConcurrentHashMap.newKeySet();
 
     private Annihilator() {
     }
@@ -91,14 +97,15 @@ public final class Annihilator {
         if (!target.isRemoved()) {
             forceSetRemoved(target);
         }
-        if (target.isRemoved()) {
-            return true;
-        }
         boolean detached = hardRemove(target);
         if (target.level() instanceof ServerLevel serverLevel) {
             detachFromLevel(serverLevel, target);
         }
-        return detached || target.isRemoved();
+        boolean done = detached || target.isRemoved();
+        if (!done) {
+            report(target);
+        }
+        return done;
     }
 
     private static void tryNativeKill(LivingEntity target) {
@@ -150,16 +157,11 @@ public final class Annihilator {
                 callbackField.setAccessible(true);
                 Object callback = callbackField.get(target);
                 if (callback != null) {
-                    for (Class<?> iface : callback.getClass().getInterfaces()) {
-                        for (Method method : iface.getMethods()) {
-                            if (method.getName().equals("onRemove") && method.getParameterCount() == 1) {
-                                method.setAccessible(true);
-                                method.invoke(callback, Entity.RemovalReason.KILLED);
-                                detached = true;
-                                break;
-                            }
-                        }
-                        if (detached) {
+                    for (Method method : callback.getClass().getMethods()) {
+                        if (method.getName().equals("onRemove") && method.getParameterCount() == 1) {
+                            method.setAccessible(true);
+                            method.invoke(callback, Entity.RemovalReason.KILLED);
+                            detached = true;
                             break;
                         }
                     }
@@ -199,6 +201,61 @@ public final class Annihilator {
                 }
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static void report(LivingEntity target) {
+        if (!(target.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (!REPORTED.add(target.getUUID())) {
+            return;
+        }
+        List<String> lines = new ArrayList<>();
+        Class<?> clazz = target.getClass();
+        lines.add("[WB] class=" + clazz.getName());
+        lines.add("[WB] isRemoved=" + target.isRemoved() + " alive=" + target.isAlive()
+                + " health=" + target.getHealth() + " maxHealth=" + target.getMaxHealth());
+        int count = 0;
+        for (Class<?> current = clazz; current != null && current != Object.class && count < 60; current = current.getSuperclass()) {
+            for (Field field : current.getDeclaredFields()) {
+                if (field.isSynthetic() || Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                String value = "";
+                try {
+                    field.setAccessible(true);
+                    Class<?> type = field.getType();
+                    if (type.isPrimitive() || type == String.class || type.isEnum()) {
+                        value = "=" + field.get(target);
+                    }
+                } catch (Throwable error) {
+                    value = "=<e>";
+                }
+                lines.add("[WB] " + current.getSimpleName() + "." + field.getName() + ":"
+                        + field.getType().getSimpleName() + value);
+                count++;
+                if (count >= 60) {
+                    break;
+                }
+            }
+        }
+        List<String> methods = new ArrayList<>();
+        for (Class<?> current = clazz; current != null && current != Object.class; current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                String name = method.getName();
+                if (name.equals("remove") || name.equals("setRemoved") || name.equals("isRemoved")
+                        || name.equals("hurt") || name.equals("kill") || name.equals("die")
+                        || name.equals("discard") || name.toLowerCase().contains("health")) {
+                    methods.add(current.getSimpleName() + "::" + name + "/" + method.getParameterCount());
+                }
+            }
+        }
+        lines.add("[WB] methods=" + String.join(",", methods));
+        for (ServerPlayer player : serverLevel.players()) {
+            for (String line : lines) {
+                player.sendSystemMessage(Component.literal(line));
+            }
         }
     }
 
