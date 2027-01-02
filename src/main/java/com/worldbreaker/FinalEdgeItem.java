@@ -8,6 +8,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -67,7 +68,7 @@ public class FinalEdgeItem extends Item {
             if (target == player || target instanceof Player) {
                 continue;
             }
-            if (bossesOnly && !Annihilator.isArchNemesis(target)) {
+            if (bossesOnly && !Annihilator.isArchNemesis(target) && !(target instanceof Enemy)) {
                 continue;
             }
             if (!Annihilator.annihilateWithRetry(target)) {
